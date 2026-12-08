@@ -7,9 +7,6 @@ CONTEXT_STATE_DELETE: yes
 
 INTERNAL_ATTRIBUTES: internal_attributes.yaml
 
-CUSTOM_PLUGIN_MODULE_PATHS:
-  - plugins
-
 BACKEND_MODULES:
   - plugins/backends/upstream.yaml
 

@@ -10,6 +10,7 @@ from werkzeug.wrappers import Response
 from satosa.proxy_server import make_app
 from satosa.satosa_config import SATOSAConfig
 from tests.satosa.factories.oidc_helpers import RP_REDIRECT_URI
+from tests.satosa.factories.oidc_helpers import TENANT_STORE
 
 BASE_URL = "https://proxy.example.com"
 
@@ -21,9 +22,10 @@ def make_client(signing_key_path):
         "COOKIE_STATE_NAME": "SATOSA_STATE",
         "INTERNAL_ATTRIBUTES": {"attributes": {"mail": {"openid": ["email"]}}},
         "FRONTEND_MODULES": [{
-            "module": "tests.satosa.factories.oidc_helpers.FrontendFactory",
+            "module": "satosa.factories.frontends.openid_connect_frontend_factory.OpenIDConnectFrontendFactory",
             "name": "oidc",
             "config": {
+                "tenant_store": TENANT_STORE,
                 "signing_key_path": signing_key_path,
                 "db_uri": "stateless://user:encryption-key@localhost",
                 "sub_hash_salt": "salt",
@@ -31,9 +33,9 @@ def make_client(signing_key_path):
             },
         }],
         "BACKEND_MODULES": [{
-            "module": "tests.satosa.factories.oidc_helpers.BackendFactory",
+            "module": "satosa.factories.backends.openid_connect_backend_factory.OpenIDConnectBackendFactory",
             "name": "op",
-            "config": {},
+            "config": {"tenant_store": TENANT_STORE},
         }],
         "LOGGING": {"version": 1},
     }

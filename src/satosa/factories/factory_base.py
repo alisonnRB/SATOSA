@@ -19,6 +19,8 @@ from .cache_manager import MultitenantCacheManager
 logger = logging.getLogger(__name__)
 
 KEY_ID_STATE_KEY = "key_id"
+# Context decoration naming the tenant of the authentication request being processed.
+KEY_ID_DECORATION = "factory_key_id"
 
 
 class FactoryModule(ABC):

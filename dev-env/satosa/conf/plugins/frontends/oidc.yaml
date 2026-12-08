@@ -1,6 +1,12 @@
-module: dev_factories.DevFrontendFactory
+module: satosa.factories.frontends.openid_connect_frontend_factory.OpenIDConnectFrontendFactory
 name: OIDC
 config:
+  # Where tenants come from: any subclass of satosa.factories.stores.TenantStore.
+  tenant_store:
+    module: satosa.factories.stores.DirectoryTenantStore
+    config:
+      path: /etc/satosa/tenants
+
   # Factory cache. Remove redis_url to cache in memory.
   redis_url: redis://127.0.0.1:6379/1
   cache_expiration_seconds: 10

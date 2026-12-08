@@ -20,6 +20,7 @@ from ..config import TENANT_PATTERN
 from ..config import cache_options
 from ..config import merge_config
 from ..factory_frontend import FrontendFactory
+from ..stores import create_tenant_store
 
 
 class OpenIDConnectFrontendFactory(FrontendFactory):
@@ -28,23 +29,30 @@ class OpenIDConnectFrontendFactory(FrontendFactory):
     ``<base_url>/<name>/<tenant>``.
 
     The plugin configuration is the OpenIDConnectFrontend configuration shared by
-    all tenants, plus the optional cache settings and ``backend``, the name of
-    the backend to use when more than one is configured. The record of a tenant
-    is merged over the shared configuration and may declare its ``clients``.
+    all tenants, plus ``tenant_store``, the optional cache settings and
+    ``backend``, the name of the backend to use when more than one is configured.
+    What TenantStore.get_frontend returns for a tenant is merged over the shared
+    configuration and may declare its ``clients``.
 
     ``db_uri`` and ``sub_hash_salt`` are mandatory, because instances are
     rebuilt on demand. Codes and tokens of a tenant are not accepted by another.
 
-    Still abstract: subclasses implement get_key_id and _config_loader.
+    The tenant is read from the path, ``<name>/<tenant>/<endpoint>``. To name
+    tenants in another way, override both get_key_id and register_endpoints.
     """
 
     def __init__(self, auth_req_callback_func, internal_attributes, config, base_url, name):
         super().__init__(auth_req_callback_func, internal_attributes, base_url, name, **cache_options(config, name))
         self.config = config
         self.backend_name = config.get("backend")
+        self.tenant_store = create_tenant_store(config, name, "get_frontend")
         self.shared_config = {
-            key: value for key, value in config.items() if key not in CACHE_KEYS + ("backend",)
+            key: value for key, value in config.items() if key not in CACHE_KEYS + ("backend", "tenant_store")
         }
+
+    def get_key_id(self, context):
+        match = re.match("{}/({})/".format(re.escape(self.name), TENANT_PATTERN), context.path or "")
+        return match.group(1) if match else None
 
     def register_endpoints(self, backend_names):
         if self.backend_name is None:
@@ -86,6 +94,9 @@ class OpenIDConnectFrontendFactory(FrontendFactory):
     def userinfo_endpoint(self, context):
         _, frontend = self._resolve_instance(context)
         return frontend.userinfo_endpoint(context)
+
+    def _config_loader(self, key_id):
+        return self.tenant_store.get_frontend(key_id)
 
     def _instance_builder(self, key_id, entity_record):
         if not re.fullmatch(TENANT_PATTERN, key_id):

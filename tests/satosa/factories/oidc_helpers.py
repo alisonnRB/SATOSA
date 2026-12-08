@@ -1,6 +1,5 @@
-"""Minimal concrete OIDC factories: how tenants are named and stored is not part of src."""
-from satosa.factories.backends.openid_connect_backend_factory import OpenIDConnectBackendFactory
-from satosa.factories.frontends.openid_connect_frontend_factory import OpenIDConnectFrontendFactory
+"""Tenants shared by the tests of the OIDC factories."""
+from satosa.factories.stores import TenantStore
 
 RP_REDIRECT_URI = "https://rp.example.com/cb"
 
@@ -30,17 +29,14 @@ def frontend_record():
     return {"clients": {"rp": client}}
 
 
-class PathTenant(object):
-    def get_key_id(self, context):
-        parts = context.path.split("/")
-        return parts[1] if len(parts) >= 3 else None
+class Store(TenantStore):
+    """The tenants a and b."""
 
+    def get_frontend(self, key_id):
+        return frontend_record() if key_id in ("a", "b") else None
 
-class BackendFactory(PathTenant, OpenIDConnectBackendFactory):
-    def _config_loader(self, key_id):
+    def get_backend(self, key_id):
         return backend_record(key_id) if key_id in ("a", "b") else None
 
 
-class FrontendFactory(PathTenant, OpenIDConnectFrontendFactory):
-    def _config_loader(self, key_id):
-        return frontend_record() if key_id in ("a", "b") else None
+TENANT_STORE = {"module": "tests.satosa.factories.oidc_helpers.Store"}

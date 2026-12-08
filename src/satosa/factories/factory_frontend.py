@@ -10,10 +10,9 @@ from satosa.frontends.base import FrontendModule
 from .cache_manager import DEFAULT_EXPIRATION_SECONDS
 from .cache_manager import DEFAULT_LOCAL_INSTANCE_CACHE_MAXSIZE
 from .factory_base import FactoryModule
+from .factory_base import KEY_ID_DECORATION
 
 logger = logging.getLogger(__name__)
-
-_KEY_ID_DECORATION = "factory_frontend_key_id"
 
 
 class FrontendFactory(FactoryModule, FrontendModule, ABC):
@@ -75,7 +74,8 @@ class FrontendFactory(FactoryModule, FrontendModule, ABC):
         key_id, frontend = self._resolve_instance(context)
         logger.debug("Authentication request for tenant {!r}".format(key_id))
 
-        context.decorate(_KEY_ID_DECORATION, key_id)
+        # Also tells the backend, which receives this context, about the tenant.
+        context.decorate(KEY_ID_DECORATION, key_id)
         return frontend.handle_authn_request(context)
 
     def handle_authn_response(self, context, internal_resp):
@@ -100,7 +100,7 @@ class FrontendFactory(FactoryModule, FrontendModule, ABC):
         written its own state and before the backend runs, so that it is also
         known if the backend fails.
         """
-        key_id = context.get_decoration(_KEY_ID_DECORATION)
+        key_id = context.get_decoration(KEY_ID_DECORATION)
         if key_id:
             self.set_key_id(context, key_id)
         return self._proxy_auth_req_callback_func(context, internal_request)

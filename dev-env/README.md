@@ -30,17 +30,17 @@ exceção nos dois, ou importe a CA (`docker compose cp satosa:/certs/ca.crt .`)
 
 ## Tenants
 
+O tenant vem do caminho, `<módulo>/<tenant>/<endpoint>`.
+
 | O quê | URL |
 |---|---|
 | issuer visto pelos RPs | `https://localhost:8000/OIDC/<tenant>` |
 | redirect_uri a registrar no provedor | `https://localhost:8000/upstream/<tenant>/callback` |
 
-Cada tenant é um arquivo em `satosa/conf/tenants/`; criar, alterar ou apagar um
-arquivo vale sem reiniciar, em até `cache_expiration_seconds` (10 aqui).
-
-**Provisório:** como a requisição indica o tenant e de onde vem a configuração
-ainda serão decididos. Até lá, `satosa/conf/plugins/dev_factories.py` implementa
-esses dois pontos só para este ambiente.
+A origem dos tenants é escolhida em `tenant_store`, nos dois YAMLs de plugin.
+Aqui é o `DirectoryTenantStore`: um arquivo por tenant em `satosa/conf/tenants/`,
+com as seções `frontend` e `backend`. Criar, alterar ou apagar um arquivo vale
+sem reiniciar, em até `cache_expiration_seconds` (10 aqui).
 
 Mudanças em `../src` ou no restante da configuração: `docker compose restart satosa`.
 Keycloak só reimporta realms em um container novo (`docker compose down`).

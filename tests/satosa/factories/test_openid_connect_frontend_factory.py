@@ -8,12 +8,14 @@ import pytest
 from satosa.context import Context
 from satosa.exception import SATOSAConfigurationError
 from satosa.exception import SATOSANoBoundEndpointError
+from satosa.factories.factory_base import KEY_ID_DECORATION
+from satosa.factories.frontends.openid_connect_frontend_factory import OpenIDConnectFrontendFactory
 from satosa.internal import AuthenticationInformation
 from satosa.internal import InternalData
 from satosa.state import State
 
-from .oidc_helpers import FrontendFactory
 from .oidc_helpers import RP_REDIRECT_URI
+from .oidc_helpers import TENANT_STORE
 
 BASE_URL = "https://proxy.example.com"
 INTERNAL_ATTRIBUTES = {"attributes": {"mail": {"openid": ["email"]}}}
@@ -43,6 +45,7 @@ class FakeRedis(object):
 def config(request, signing_key_path, monkeypatch):
     monkeypatch.setattr("pyop.storage.Redis", FakeRedis())
     return {
+        "tenant_store": TENANT_STORE,
         "signing_key_path": signing_key_path,
         "db_uri": request.param,
         "sub_hash_salt": "salt",
@@ -57,7 +60,7 @@ def make_factory(config, backends=("op",)):
         requests.append(context)
         return "to backend"
 
-    factory = FrontendFactory(auth_req_callback, INTERNAL_ATTRIBUTES, config, BASE_URL, "oidc")
+    factory = OpenIDConnectFrontendFactory(auth_req_callback, INTERNAL_ATTRIBUTES, config, BASE_URL, "oidc")
     factory.register_endpoints(list(backends))
     return factory, requests
 
@@ -132,6 +135,19 @@ class TestOpenIDConnectFrontendFactory:
         authorize(factory, "a")
 
         assert requests[0].target_backend == "op"
+        assert requests[0].get_decoration(KEY_ID_DECORATION) == "a"
+
+    @pytest.mark.parametrize("path, key_id", [
+        ("oidc/a/authorization", "a"),
+        ("oidc/a-1_B/.well-known/openid-configuration", "a-1_B"),
+        ("oidc/a", None),
+        ("op/a/callback", None),
+        ("oidc/a.b/token", None),
+    ])
+    def test_tenant_named_by_a_path(self, config, path, key_id):
+        factory, _ = make_factory(config)
+
+        assert factory.get_key_id(make_context(path)) == key_id
 
     def test_code_flow(self, config):
         factory, _ = make_factory(config)
