@@ -1,6 +1,7 @@
 """
 Tenant configuration derived from the tenant name, with no storage at all.
 """
+
 import re
 
 from ..config import TENANT_PATTERN
@@ -32,9 +33,19 @@ class TemplateTenantStore(TenantStore):
     """
 
     def get_frontend(self, key_id):
+        """
+        See super class method satosa.factories.stores.base.TenantStore#get_frontend
+        :type key_id: str
+        :rtype: dict | None
+        """
         return self._render(key_id, "frontend")
 
     def get_backend(self, key_id):
+        """
+        See super class method satosa.factories.stores.base.TenantStore#get_backend
+        :type key_id: str
+        :rtype: dict | None
+        """
         return self._render(key_id, "backend")
 
     def _render(self, key_id, section):
@@ -54,7 +65,9 @@ def _replace(value, key_id):
     if isinstance(value, str):
         return value.replace(PLACEHOLDER, key_id)
     if isinstance(value, dict):
-        return {_replace(key, key_id): _replace(item, key_id) for key, item in value.items()}
+        return {
+            _replace(key, key_id): _replace(item, key_id) for key, item in value.items()
+        }
     if isinstance(value, list):
         return [_replace(item, key_id) for item in value]
     return value

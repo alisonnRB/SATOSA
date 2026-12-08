@@ -1,7 +1,32 @@
 """Tenants shared by the tests of the OIDC factories."""
+
 from satosa.factories.stores import TenantStore
 
 RP_REDIRECT_URI = "https://rp.example.com/cb"
+
+
+class FakeRedis(object):
+    """The part of redis.Redis used by the cache manager and by pyop."""
+
+    def __init__(self):
+        self.data = {}
+        self.expirations = {}
+
+    def from_url(self, *args, **kwargs):
+        return self
+
+    def get(self, key):
+        return self.data.get(key)
+
+    def set(self, key, value, ex=None):
+        self.data[key] = value
+        self.expirations[key] = ex
+
+    def delete(self, key):
+        self.data.pop(key, None)
+
+    def keys(self, pattern):
+        return [key for key in self.data if key.startswith(pattern.rstrip("*"))]
 
 
 def backend_record(tenant):
@@ -13,8 +38,14 @@ def backend_record(tenant):
             "authorization_endpoint": issuer + "/authorization",
             "token_endpoint": issuer + "/token",
             "userinfo_endpoint": issuer + "/userinfo",
+            "jwks_uri": issuer + "/jwks",
         },
-        "client": {"client_metadata": {"client_id": "proxy-" + tenant, "client_secret": "secret"}},
+        "client": {
+            "client_metadata": {
+                "client_id": "proxy-" + tenant,
+                "client_secret": "secret",
+            }
+        },
     }
 
 
@@ -39,4 +70,4 @@ class Store(TenantStore):
         return backend_record(key_id) if key_id in ("a", "b") else None
 
 
-TENANT_STORE = {"module": "tests.satosa.factories.oidc_helpers.Store"}
+TENANT_STORE = {"module": "tests.satosa.factories.helpers.Store"}

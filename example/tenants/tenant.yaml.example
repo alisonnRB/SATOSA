@@ -1,0 +1,20 @@
+# One tenant of satosa.factories.stores.DirectoryTenantStore. Copy it to
+# <path>/<tenant>.yaml; the tenant may contain letters, digits, "-" and "_".
+
+# Merged over the configuration of the frontend factory.
+frontend:
+  clients:
+    my-relying-party:
+      client_secret: change-me
+      redirect_uris: [https://rp.example.com/callback]
+      response_types: [code]
+      token_endpoint_auth_method: client_secret_basic
+
+# Merged over the configuration of the backend factory.
+backend:
+  provider_metadata:
+    issuer: https://op.example.com
+  client:
+    client_metadata:
+      client_id: satosa
+      client_secret: change-me

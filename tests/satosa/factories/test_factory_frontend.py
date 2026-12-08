@@ -33,7 +33,9 @@ class Instance(object):
 
 class ConcreteFrontendFactory(FrontendFactory):
     def __init__(self, callback):
-        super().__init__(callback, {"attributes": {}}, "https://proxy.example.com", "frontend", "ns")
+        super().__init__(
+            callback, {"attributes": {}}, "https://proxy.example.com", "frontend", "ns"
+        )
 
     def register_endpoints(self, backend_names):
         return []
@@ -70,10 +72,15 @@ class TestFrontendFactory:
     def test_endpoints_are_left_to_subclasses(self):
         assert "register_endpoints" in FrontendFactory.__abstractmethods__
 
-    def test_request_is_delegated_to_the_proxy_with_the_tenant_recorded(self, factory, callback):
+    def test_request_is_delegated_to_the_proxy_with_the_tenant_recorded(
+        self, factory, callback
+    ):
         context = make_context("a")
         recorded = []
-        callback.side_effect = lambda ctx, req: recorded.append(dict(ctx.state["frontend"])) or "to backend"
+        callback.side_effect = (
+            lambda ctx, req: recorded.append(dict(ctx.state["frontend"]))
+            or "to backend"
+        )
 
         assert factory.handle_authn_request(context) == "to backend"
 
@@ -86,11 +93,15 @@ class TestFrontendFactory:
         factory.handle_authn_request(context)
 
         # Whatever the backend request carries does not matter here.
-        response = factory.handle_authn_response(make_context(requested, context.state), Mock())
+        response = factory.handle_authn_response(
+            make_context(requested, context.state), Mock()
+        )
 
         assert response == "response of a"
 
-    def test_error_while_the_backend_runs_goes_back_through_the_tenant(self, factory, callback):
+    def test_error_while_the_backend_runs_goes_back_through_the_tenant(
+        self, factory, callback
+    ):
         def failing_backend(context, internal_request):
             raise SATOSAAuthenticationError(context.state, "denied")
 
@@ -103,3 +114,10 @@ class TestFrontendFactory:
     def test_response_without_flow(self, factory):
         with pytest.raises(SATOSAAuthenticationFlowError):
             factory.handle_authn_response(make_context("a"), Mock())
+
+    def test_callback_without_a_tenant_records_nothing(self, factory, callback):
+        context = make_context()
+
+        assert factory.auth_req_callback_func(context, "request") == "to backend"
+
+        assert "frontend" not in context.state

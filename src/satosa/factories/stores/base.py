@@ -1,6 +1,7 @@
 """
 Interface of the sources of tenant configuration.
 """
+
 from pydoc import locate
 
 from satosa.exception import SATOSAConfigurationError
@@ -39,7 +40,8 @@ class TenantStore(object):
         """
         :type key_id: str
         :rtype: dict | None
-        :return: backend settings of the tenant, such as ``provider_metadata`` and ``client``
+        :return: backend settings of the tenant, such as ``provider_metadata``
+        and ``client``
         """
         raise NotImplementedError()
 
@@ -64,9 +66,13 @@ def create_tenant_store(config, name, method):
 
     if not (isinstance(store_class, type) and issubclass(store_class, TenantStore)):
         raise SATOSAConfigurationError(
-            "'tenant_store.module' of {!r} must name a TenantStore subclass".format(name)
+            "'tenant_store.module' of {!r} must name a TenantStore subclass".format(
+                name
+            )
         )
     if getattr(store_class, method) is getattr(TenantStore, method):
-        raise SATOSAConfigurationError("{} does not implement {}".format(module, method))
+        raise SATOSAConfigurationError(
+            "{} does not implement {}".format(module, method)
+        )
 
     return store_class(store_config.get("config") or {})

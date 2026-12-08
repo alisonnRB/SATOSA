@@ -4,28 +4,14 @@ import pytest
 
 from satosa.factories.cache_manager import MultitenantCacheManager
 
+from .helpers import FakeRedis
+
 
 class Clock(object):
     now = 0
 
     def __call__(self):
         return self.now
-
-
-class FakeRedis(object):
-    def __init__(self):
-        self.data = {}
-        self.expirations = {}
-
-    def get(self, key):
-        return self.data.get(key)
-
-    def set(self, key, value, ex=None):
-        self.data[key] = value
-        self.expirations[key] = ex
-
-    def delete(self, key):
-        self.data.pop(key, None)
 
 
 @pytest.fixture(params=["memory", "redis"])
@@ -84,7 +70,9 @@ class TestMemoryStorage:
 class TestRedisStorage:
     def test_keys_are_namespaced_and_expire(self):
         redis_client = FakeRedis()
-        cache = MultitenantCacheManager("ns", expiration_seconds=10, redis_client=redis_client)
+        cache = MultitenantCacheManager(
+            "ns", expiration_seconds=10, redis_client=redis_client
+        )
 
         cache.set_config("a", {"x": 1})
 
@@ -106,7 +94,10 @@ class TestRedisStorage:
         redis_client = FakeRedis()
         redis_client.set("ns:a", json.dumps({"x": 1}))
 
-        assert MultitenantCacheManager("ns", redis_client=redis_client).get_config("a") is None
+        assert (
+            MultitenantCacheManager("ns", redis_client=redis_client).get_config("a")
+            is None
+        )
 
 
 class TestInstances:
@@ -138,7 +129,9 @@ class TestInstances:
         assert cache.get_or_create_entity_lock("b") is not lock
 
 
-@pytest.mark.parametrize("kwargs", [{"expiration_seconds": 0}, {"local_instance_cache_maxsize": 0}])
+@pytest.mark.parametrize(
+    "kwargs", [{"expiration_seconds": 0}, {"local_instance_cache_maxsize": 0}]
+)
 def test_invalid_settings(kwargs):
     with pytest.raises(ValueError):
         MultitenantCacheManager("ns", **kwargs)

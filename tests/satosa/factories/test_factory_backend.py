@@ -26,7 +26,9 @@ class Instance(object):
 
 class ConcreteBackendFactory(BackendFactory):
     def __init__(self):
-        super().__init__(Mock(), {"attributes": {}}, "https://proxy.example.com", "backend", "ns")
+        super().__init__(
+            Mock(), {"attributes": {}}, "https://proxy.example.com", "backend", "ns"
+        )
 
     def register_endpoints(self):
         return []

@@ -1,11 +1,13 @@
 """
 Behaviour common to frontend and backend factories.
 """
+
 import copy
 import logging
 from abc import ABC
 from abc import abstractmethod
 
+import satosa.logging_util as lu
 from satosa.exception import SATOSAAuthenticationFlowError
 from satosa.exception import SATOSABadRequestError
 from satosa.exception import SATOSAConfigurationError
@@ -110,7 +112,12 @@ class FactoryModule(ABC):
         """
         key_id = self.get_key_id(context)
         if not key_id:
-            raise SATOSABadRequestError("The request does not name a tenant")
+            msg = "The request does not name a tenant"
+            logline = lu.LOG_FMT.format(
+                id=lu.get_session_id(context.state), message=msg
+            )
+            logger.debug(logline)
+            raise SATOSABadRequestError(msg)
         return key_id, self._get_or_create_instance(key_id)
 
     def _resolve_instance_of_flow(self, state):
@@ -123,7 +130,10 @@ class FactoryModule(ABC):
         """
         key_id = self.get_key_id_from_state(state)
         if not key_id:
-            raise SATOSAAuthenticationFlowError("No tenant in the session state")
+            msg = "No tenant in the session state"
+            logline = lu.LOG_FMT.format(id=lu.get_session_id(state), message=msg)
+            logger.debug(logline)
+            raise SATOSAAuthenticationFlowError(msg)
         return key_id, self._get_or_create_instance(key_id)
 
     def _resolve_instance_from_state(self, context):
@@ -139,7 +149,16 @@ class FactoryModule(ABC):
         key_id = self.get_key_id_from_state(context.state)
         requested = self.get_key_id(context)
         if key_id and requested and requested != key_id:
-            raise SATOSABadRequestError("The request does not belong to the tenant of this session")
+            msg = "Request for tenant {!r} in a session of tenant {!r}".format(
+                requested, key_id
+            )
+            logline = lu.LOG_FMT.format(
+                id=lu.get_session_id(context.state), message=msg
+            )
+            logger.warning(logline)
+            raise SATOSABadRequestError(
+                "The request does not belong to the tenant of this session"
+            )
 
         return self._resolve_instance_of_flow(context.state)
 
@@ -169,7 +188,9 @@ class FactoryModule(ABC):
             instance = self.cache_manager.get_instance(key_id, entry["version"])
             if instance is None:
                 logger.info("Building instance for tenant {!r}".format(key_id))
-                instance = self._instance_builder(key_id, copy.deepcopy(entry["config"]))
+                instance = self._instance_builder(
+                    key_id, copy.deepcopy(entry["config"])
+                )
                 self.cache_manager.set_instance(key_id, instance, entry["version"])
 
             return instance
@@ -180,7 +201,9 @@ class FactoryModule(ABC):
         except SATOSAError:
             raise
         except Exception as error:
-            raise SATOSAConfigurationError("Failed to load tenant {!r}".format(key_id)) from error
+            raise SATOSAConfigurationError(
+                "Failed to load tenant {!r}".format(key_id)
+            ) from error
 
         if config is None:
             raise SATOSANoBoundEndpointError("Unknown tenant {!r}".format(key_id))

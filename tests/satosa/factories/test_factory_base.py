@@ -8,6 +8,7 @@ from satosa.context import Context
 from satosa.exception import SATOSAAuthenticationFlowError
 from satosa.exception import SATOSABadRequestError
 from satosa.exception import SATOSAConfigurationError
+from satosa.exception import SATOSAError
 from satosa.exception import SATOSANoBoundEndpointError
 from satosa.factories.factory_base import FactoryModule
 from satosa.state import State
@@ -89,11 +90,15 @@ class TestGetOrCreateInstance:
         assert factory._get_or_create_instance("a") == "instance"
 
     def test_concurrent_requests_build_once(self, factory):
-        factory.builder.side_effect = lambda key_id, record: time.sleep(0.05) or object()
+        factory.builder.side_effect = (
+            lambda key_id, record: time.sleep(0.05) or object()
+        )
         instances = []
 
         threads = [
-            threading.Thread(target=lambda: instances.append(factory._get_or_create_instance("a")))
+            threading.Thread(
+                target=lambda: instances.append(factory._get_or_create_instance("a"))
+            )
             for _ in range(8)
         ]
         for thread in threads:
@@ -145,3 +150,24 @@ class TestKeyId:
     def test_flow_without_tenant_in_state(self, factory):
         with pytest.raises(SATOSAAuthenticationFlowError):
             factory._resolve_instance_from_state(make_context("a"))
+
+
+class TestErrors:
+    def test_satosa_error_of_the_loader_is_not_wrapped(self, factory):
+        error = SATOSAError("specific")
+        factory.loader.side_effect = error
+
+        with pytest.raises(SATOSAError) as raised:
+            factory._get_or_create_instance("a")
+
+        assert raised.value is error
+
+    def test_tenant_switch_is_logged_with_the_session(self, factory, caplog):
+        context = make_context("b")
+        factory.set_key_id(context, "a")
+
+        with pytest.raises(SATOSABadRequestError):
+            factory._resolve_instance_from_state(context)
+
+        (record,) = [r for r in caplog.records if r.levelname == "WARNING"]
+        assert record.getMessage().startswith("[{}]".format(context.state.session_id))

@@ -1,10 +1,12 @@
 """
 Base class of backend factories.
 """
+
 import logging
 from abc import ABC
 from abc import abstractmethod
 
+import satosa.logging_util as lu
 from satosa.backends.base import BackendModule
 
 from .cache_manager import DEFAULT_EXPIRATION_SECONDS
@@ -51,7 +53,9 @@ class BackendFactory(FactoryModule, BackendModule, ABC):
             redis_client=redis_client,
             local_instance_cache_maxsize=local_instance_cache_maxsize,
         )
-        BackendModule.__init__(self, auth_callback_func, internal_attributes, base_url, name)
+        BackendModule.__init__(
+            self, auth_callback_func, internal_attributes, base_url, name
+        )
 
     @abstractmethod
     def register_endpoints(self):
@@ -64,7 +68,9 @@ class BackendFactory(FactoryModule, BackendModule, ABC):
         See satosa.backends.base.BackendModule#start_auth
         """
         key_id, backend = self._resolve_instance(context)
-        logger.debug("Starting authentication for tenant {!r}".format(key_id))
+        msg = "Starting authentication for tenant {!r}".format(key_id)
+        logline = lu.LOG_FMT.format(id=lu.get_session_id(context.state), message=msg)
+        logger.debug(logline)
 
         response = backend.start_auth(context, internal_request)
         # Only now: the instance may replace the state under our name.
@@ -80,6 +86,8 @@ class BackendFactory(FactoryModule, BackendModule, ABC):
         :rtype: satosa.response.Response
         """
         key_id, backend = self._resolve_instance_from_state(context)
-        logger.debug("Handling the authentication response of tenant {!r}".format(key_id))
+        msg = "Handling the authentication response of tenant {!r}".format(key_id)
+        logline = lu.LOG_FMT.format(id=lu.get_session_id(context.state), message=msg)
+        logger.debug(logline)
 
         return backend.response_endpoint(context, *args, **kwargs)

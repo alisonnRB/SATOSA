@@ -6,6 +6,7 @@ memory. Instances cannot be shared between processes and are always kept in
 memory. Every cached configuration has a version: an instance built from another
 version is discarded.
 """
+
 import json
 import threading
 import time
@@ -66,7 +67,9 @@ class _RedisStorage(object):
         return None if value is None else json.loads(value)
 
     def set(self, key, value):
-        self._redis_client.set(self._key(key), json.dumps(value), ex=self._expiration_seconds)
+        self._redis_client.set(
+            self._key(key), json.dumps(value), ex=self._expiration_seconds
+        )
 
     def delete(self, key):
         self._redis_client.delete(self._key(key))
@@ -139,7 +142,11 @@ class MultitenantCacheManager(object):
         :return: ``{"version": ..., "config": ...}``, or None if not cached
         """
         entry = self._configs.get(key_id)
-        if not isinstance(entry, dict) or "version" not in entry or "config" not in entry:
+        if (
+            not isinstance(entry, dict)
+            or "version" not in entry
+            or "config" not in entry
+        ):
             # A configuration that is gone must not keep serving its instance.
             self._discard_instance(key_id)
             return None

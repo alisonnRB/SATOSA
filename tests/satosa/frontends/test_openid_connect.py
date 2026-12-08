@@ -14,6 +14,7 @@ from oic.oic.message import AuthorizationResponse, AuthorizationRequest, IdToken
     ClientRegistrationErrorResponse, ProviderConfigurationResponse, AccessTokenRequest, AccessTokenResponse, \
     TokenErrorResponse, OpenIDSchema
 from oic.oic.provider import TokenEndpoint, UserinfoEndpoint, RegistrationEndpoint
+from pyop.storage import StorageBase
 from saml2.authn_context import PASSWORD
 
 from satosa.attribute_mapping import AttributeMapper
@@ -44,6 +45,34 @@ EXTRA_CLAIMS = {
 EXTRA_SCOPES = {
     "eduperson": ["eduperson_scoped_affiliation", "eduperson_principal_name"]
 }
+
+@pytest.mark.parametrize("prefix", ["", "tenant-a:"])
+def test_db_collection_prefix(signing_key_path, monkeypatch, prefix):
+    from_uri = Mock()
+    monkeypatch.setattr(StorageBase, "from_uri", from_uri)
+    config = {
+        "signing_key_path": signing_key_path,
+        "db_uri": "redis://localhost/0",
+        "client_db_uri": "redis://localhost/0",
+        "provider": {"response_types_supported": ["code"]},
+    }
+    if prefix:
+        config["db_collection_prefix"] = prefix
+
+    OpenIDConnectFrontend(Mock(), INTERNAL_ATTRIBUTES, config, BASE_URL, "oidc")
+
+    collections = {call.kwargs["collection"] for call in from_uri.call_args_list}
+    assert collections == {
+        prefix + name
+        for name in (
+            "access_tokens",
+            "authz_codes",
+            "clients",
+            "refresh_tokens",
+            "subject_identifiers",
+        )
+    }
+
 
 class TestOpenIDConnectFrontend(object):
     @pytest.fixture

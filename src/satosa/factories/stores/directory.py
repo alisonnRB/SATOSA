@@ -1,6 +1,7 @@
 """
 One file per tenant.
 """
+
 import re
 from pathlib import Path
 
@@ -24,9 +25,19 @@ class DirectoryTenantStore(TenantStore):
     """
 
     def get_frontend(self, key_id):
+        """
+        See super class method satosa.factories.stores.base.TenantStore#get_frontend
+        :type key_id: str
+        :rtype: dict | None
+        """
         return self._read(key_id, "frontend")
 
     def get_backend(self, key_id):
+        """
+        See super class method satosa.factories.stores.base.TenantStore#get_backend
+        :type key_id: str
+        :rtype: dict | None
+        """
         return self._read(key_id, "backend")
 
     def _read(self, key_id, section):
@@ -35,7 +46,9 @@ class DirectoryTenantStore(TenantStore):
             return None
 
         try:
-            with (Path(self.config["path"]) / "{}.yaml".format(key_id)).open() as tenant_file:
+            with (
+                Path(self.config["path"]) / "{}.yaml".format(key_id)
+            ).open() as tenant_file:
                 tenant = yaml_load(tenant_file)
         except FileNotFoundError:
             return None

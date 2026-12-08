@@ -466,6 +466,8 @@ The configuration parameters available:
    be stored in-memory (not suitable for production use).
 * `client_db_uri`: connection URI to MongoDB or Redis instance where the client data will be persistent, if it's not specified the clients list will be received from the `client_db_path`.
 * `client_db_path`: path to a file containing the client database in json format. It will only be used if `client_db_uri` is not set. If `client_db_uri` and `client_db_path` are not set, clients will only be stored in-memory (not suitable for production use).
+* `db_collection_prefix` (default: empty): prefix of the collection names used in the databases of `db_uri` and `client_db_uri`.
+   It lets several frontends share a database without sharing codes, tokens or clients.
 * `sub_hash_salt`: salt which is hashed into the `sub` claim. If it's not specified, SATOSA will generate a random salt on each startup, which means that users will get new `sub` value after every restart.
 * `sub_mirror_subject` (default: `No`): if this is set to `Yes` and SATOSA releases a public `sub` claim to the client, then the subject identifier received from the backend will be mirrored to the client. The default is to hash the public subject identifier with `sub_hash_salt`. Pairwise `sub` claims are always hashed.
 * `provider`: provider configuration information. MUST be configured, the following configuration are supported:
@@ -495,6 +497,140 @@ When using an OP that only supports statically registered clients, see the
 [default configuration for using Google as the OP](../example/plugins/backends/google_backend.yaml.example)
 and make sure to provide the redirect URI, constructed as described in the
 section about Google configuration below, in the static registration.
+
+### Multitenant OpenID Connect plugins (factories)
+
+A factory is a single plugin that serves many tenants: for each tenant it creates, on demand, an instance of the
+[OIDC Frontend](#oidc-frontend) or of the [OIDC Backend](#oidc-backend) with the configuration of that tenant, and
+caches it. Tenants can be added, changed and removed while the proxy runs.
+
+* `satosa.factories.frontends.openid_connect_frontend_factory.OpenIDConnectFrontendFactory`
+  ([example](../example/plugins/frontends/openid_connect_frontend_factory.yaml.example))
+* `satosa.factories.backends.openid_connect_backend_factory.OpenIDConnectBackendFactory`
+  ([example](../example/plugins/backends/openid_connect_backend_factory.yaml.example))
+
+#### Routes
+
+The tenant is part of the path. A tenant name may contain letters, digits, `-` and `_`.
+
+| Purpose | URL |
+|---|---|
+| Issuer seen by the relying parties of a tenant | `<base_url>/<frontend name>/<tenant>` |
+| Discovery document | `<issuer>/.well-known/openid-configuration` |
+| Redirect URI to register at the provider of a tenant | `<base_url>/<backend name>/<tenant>/callback` |
+
+The tenant of a flow is kept in the session state. A provider response received on the path of another tenant is
+rejected, and codes and tokens issued for a tenant are not accepted by another.
+
+#### Configuration
+
+The configuration of a factory is the configuration of the corresponding OIDC plugin, shared by all tenants, plus:
+
+* `tenant_store`: where the tenants come from. MUST be configured.
+    * `module`: a subclass of `satosa.factories.stores.TenantStore`.
+    * `config`: passed to that class.
+* `cache_expiration_seconds` (default: `300`): how long the configuration of a tenant is cached, and therefore how long a
+  change takes to be applied.
+* `local_instance_cache_maxsize` (default: `1024`): number of tenants each process keeps in memory.
+* `redis_url`: caches the tenant configurations in Redis, shared by all processes. Without it, each process keeps its
+  own cache in memory. Requires the `redis` package, installed for example with the `pyop_redis` extra.
+* `redis_namespace` (default: `satosa:factory:<name>`): prefix of the Redis keys.
+* `backend` (frontend factory only): name of the backend to use. Only needed if more than one backend is configured.
+
+For the frontend factory, `db_uri` and `sub_hash_salt` are mandatory, since instances are created again on demand, and
+dynamic client registration is not supported.
+
+#### Tenant stores
+
+A `TenantStore` returns, for a tenant, the settings which are merged over the configuration of the plugin:
+`get_frontend` for the frontend factory (typically `clients`, in the format of `client_db_path`) and `get_backend` for
+the backend factory (at least `provider_metadata` and `client.client_metadata.client_id`). Only the methods of the
+factories in use have to be implemented. To read tenants from a database or any other service, write a subclass:
+
+```python
+from satosa.factories.stores import TenantStore
+
+
+class MyTenantStore(TenantStore):
+    def get_frontend(self, key_id):
+        tenant = find_tenant(self.config["url"], key_id)  # your own code
+        if tenant is None:
+            return None  # unknown or disabled tenant: 404
+        return {"clients": tenant.clients}
+
+    def get_backend(self, key_id):
+        tenant = find_tenant(self.config["url"], key_id)
+        if tenant is None:
+            return None
+        return {
+            "provider_metadata": {"issuer": tenant.issuer},
+            "client": {"client_metadata": {"client_id": tenant.client_id,
+                                           "client_secret": tenant.client_secret}},
+        }
+```
+
+Put its module in one of the `CUSTOM_PLUGIN_MODULE_PATHS` and name it in `tenant_store.module`. The methods may be called
+concurrently, their result must be JSON serializable, and `key_id` comes from the request, so treat it as untrusted.
+
+Two stores are included:
+
+* `satosa.factories.stores.DirectoryTenantStore`: reads the tenant `<tenant>` from `<path>/<tenant>.yaml`, with a
+  `frontend` and a `backend` section ([example](../example/tenants/tenant.yaml.example)).
+
+    ```yaml
+    tenant_store:
+      module: satosa.factories.stores.DirectoryTenantStore
+      config:
+        path: /etc/satosa/tenants
+    ```
+
+* `satosa.factories.stores.TemplateTenantStore`: stores nothing; it replaces `{tenant}` by the tenant name in the
+  `frontend` and `backend` templates.
+
+    ```yaml
+    tenant_store:
+      module: satosa.factories.stores.TemplateTenantStore
+      config:
+        allowed_tenants: [tenant-a, tenant-b]
+        frontend:
+          clients: {}
+        backend:
+          provider_metadata:
+            issuer: https://op.example.com/realms/{tenant}
+          client:
+            client_metadata:
+              client_id: satosa
+              client_secret: change-me
+    ```
+
+    Set `allowed_tenants`: without it, every well formed name is a tenant, so anyone can make the proxy create instances
+    and contact providers derived from names of their choice.
+
+Tenant configurations may contain secrets; protect their source and the Redis instance accordingly.
+
+#### Cache
+
+With Redis, a change can be applied before the cache expires by deleting the key of the tenant, one for each factory:
+
+```bash
+redis-cli -u <redis_url> del satosa:factory:<name>:<tenant>
+```
+
+#### Using the backend factory with another frontend
+
+The frontend factory tells the backend factory which tenant to use. With any other frontend, a request micro service
+has to do it, by setting the context decoration `satosa.factories.factory_base.KEY_ID_DECORATION`:
+
+```python
+from satosa.factories.factory_base import KEY_ID_DECORATION
+from satosa.micro_services.base import RequestMicroService
+
+
+class ChooseTenant(RequestMicroService):
+    def process(self, context, data):
+        context.decorate(KEY_ID_DECORATION, tenant_of(data))  # your own rule
+        return super().process(context, data)
+```
 
 ### Social login plugins
 

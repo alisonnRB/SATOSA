@@ -76,7 +76,9 @@ class OpenIDConnectFrontend(FrontendModule):
         # Lets several frontends share a database without sharing codes and tokens.
         collection_prefix = self.config.get("db_collection_prefix", "")
         self.user_db = (
-            StorageBase.from_uri(db_uri, db_name="satosa", collection=collection_prefix + "authz_codes")
+            StorageBase.from_uri(
+                db_uri, db_name="satosa", collection=collection_prefix + "authz_codes"
+            )
             if db_uri and not self.stateless
             else {}
         )
@@ -91,7 +93,10 @@ class OpenIDConnectFrontend(FrontendModule):
         cdb_file = self.config.get("client_db_path")
         if client_db_uri:
             cdb = StorageBase.from_uri(
-                client_db_uri, db_name="satosa", collection=collection_prefix + "clients", ttl=None
+                client_db_uri,
+                db_name="satosa",
+                collection=collection_prefix + "clients",
+                ttl=None,
             )
         elif cdb_file:
             with open(cdb_file) as f:
@@ -493,7 +498,10 @@ def _init_authorization_state(
             ttl=provider_config.get("refresh_token_lifetime", None),
         )
         sub_db = StorageBase.from_uri(
-            db_uri, db_name="satosa", collection=collection_prefix + "subject_identifiers", ttl=None
+            db_uri,
+            db_name="satosa",
+            collection=collection_prefix + "subject_identifiers",
+            ttl=None,
         )
     else:
         authz_code_db = None
