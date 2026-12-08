@@ -1,0 +1,22 @@
+# RPs that may use this tenant.
+frontend:
+  clients:
+    rp1:
+      client_secret: rp1-secret
+      redirect_uris: [http://localhost:5001/callback/tenant-a]
+      response_types: [code]
+      token_endpoint_auth_method: client_secret_basic
+    rp2:
+      client_secret: rp2-secret
+      redirect_uris: [http://localhost:5002/callback/tenant-a]
+      response_types: [code]
+      token_endpoint_auth_method: client_secret_basic
+
+# Upstream OpenID Provider of this tenant.
+backend:
+  provider_metadata:
+    issuer: https://localhost:8443/realms/tenant-a
+  client:
+    client_metadata:
+      client_id: satosa
+      client_secret: satosa-tenant-a-secret

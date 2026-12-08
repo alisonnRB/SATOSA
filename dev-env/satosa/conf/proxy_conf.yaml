@@ -7,17 +7,14 @@ CONTEXT_STATE_DELETE: yes
 
 INTERNAL_ATTRIBUTES: internal_attributes.yaml
 
+CUSTOM_PLUGIN_MODULE_PATHS:
+  - plugins
+
 BACKEND_MODULES:
-  - plugins/backends/tenant_a.yaml
-  - plugins/backends/tenant_b.yaml
+  - plugins/backends/upstream.yaml
 
 FRONTEND_MODULES:
   - plugins/frontends/oidc.yaml
-
-# Order matters: the hint must be read before the router runs.
-MICRO_SERVICES:
-  - plugins/microservices/idp_hinting.yaml
-  - plugins/microservices/target_router.yaml
 
 LOGGING:
   version: 1

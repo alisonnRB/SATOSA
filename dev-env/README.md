@@ -1,6 +1,7 @@
 # Ambiente de testes OIDC
 
-SATOSA (código local de `../src`) entre duas aplicações OIDC e dois provedores.
+SATOSA (código local de `../src`) entre duas aplicações OIDC e dois provedores,
+usando as factories de frontend e backend OpenID Connect.
 
 ```
 rp1 :5001 ─┐                      ┌─ Keycloak :8443  realm tenant-a  (alice/alice)
@@ -27,11 +28,19 @@ Console do Keycloak: <https://localhost:8443> (admin/admin).
 O navegador vai alertar sobre o certificado em `:8000` e `:8443`: aceite a
 exceção nos dois, ou importe a CA (`docker compose cp satosa:/certs/ca.crt .`).
 
-O tenant é escolhido pelo parâmetro `idp_hint`, que é obrigatório: sem ele o
-SATOSA responde 500, pois nenhum backend é selecionado. Um hint desconhecido vai
-para o `tenant-a` (`default_backend` do roteador).
-Hoje cada tenant exige um arquivo de backend e uma linha no roteador — é a
-linha de base que as factories devem substituir.
+## Tenants
 
-Mudanças em `../src` ou na configuração: `docker compose restart satosa`.
+| O quê | URL |
+|---|---|
+| issuer visto pelos RPs | `https://localhost:8000/OIDC/<tenant>` |
+| redirect_uri a registrar no provedor | `https://localhost:8000/upstream/<tenant>/callback` |
+
+Cada tenant é um arquivo em `satosa/conf/tenants/`; criar, alterar ou apagar um
+arquivo vale sem reiniciar, em até `cache_expiration_seconds` (10 aqui).
+
+**Provisório:** como a requisição indica o tenant e de onde vem a configuração
+ainda serão decididos. Até lá, `satosa/conf/plugins/dev_factories.py` implementa
+esses dois pontos só para este ambiente.
+
+Mudanças em `../src` ou no restante da configuração: `docker compose restart satosa`.
 Keycloak só reimporta realms em um container novo (`docker compose down`).

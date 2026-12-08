@@ -11,7 +11,7 @@
       "publicClient": false,
       "standardFlowEnabled": true,
       "redirectUris": [
-        "https://localhost:8000/tenant_b/callback"
+        "https://localhost:8000/upstream/tenant-b/callback"
       ]
     }
   ],

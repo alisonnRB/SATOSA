@@ -1,8 +1,0 @@
-# Static tenant table: this is what a backend factory should make unnecessary.
-module: satosa.micro_services.custom_routing.DecideBackendByTargetIssuer
-name: TargetRouter
-config:
-  default_backend: tenant_a
-  target_mapping:
-    tenant-a: tenant_a
-    tenant-b: tenant_b

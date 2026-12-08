@@ -1,0 +1,3 @@
+"""
+Concrete frontend factories.
+"""

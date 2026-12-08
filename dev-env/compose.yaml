@@ -63,7 +63,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('https://localhost:8000/.well-known/openid-configuration', context=__import__('ssl').create_default_context(cafile='/certs/ca.crt'))"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('https://localhost:8000/OIDC/tenant-a/.well-known/openid-configuration', context=__import__('ssl').create_default_context(cafile='/certs/ca.crt'))"]
       interval: 3s
       retries: 30
 
@@ -76,7 +76,7 @@ services:
       RP_PORT: "5001"
       CLIENT_ID: rp1
       CLIENT_SECRET: rp1-secret
-      ISSUER: https://localhost:8000
+      PROXY_ISSUER: https://localhost:8000/OIDC
       REQUESTS_CA_BUNDLE: /certs/ca.crt
     volumes: &rp-volumes
       - certs:/certs:ro
@@ -104,6 +104,7 @@ services:
     profiles: ["test"]
     command: ["python", "smoke_test.py"]
     environment:
+      PROXY_ISSUER: https://localhost:8000/OIDC
       REQUESTS_CA_BUNDLE: /certs/ca.crt
     volumes: *rp-volumes
     depends_on: [rp1, rp2]
