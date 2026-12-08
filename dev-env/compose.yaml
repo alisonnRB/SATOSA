@@ -73,6 +73,8 @@ services:
     network_mode: host
     environment: &rp-env
       RP_NAME: rp1
+      RP_TITLE: Application 1
+      RP_COLOR: "#1d4ed8"
       RP_PORT: "5001"
       CLIENT_ID: rp1
       CLIENT_SECRET: rp1-secret
@@ -90,6 +92,8 @@ services:
     environment:
       <<: *rp-env
       RP_NAME: rp2
+      RP_TITLE: Application 2
+      RP_COLOR: "#047857"
       RP_PORT: "5002"
       CLIENT_ID: rp2
       CLIENT_SECRET: rp2-secret

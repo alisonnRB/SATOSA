@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f3f4f6; color: #111827; }
+    header { background: {{ color }}; color: #fff; padding: 20px 16px; text-align: center; }
+    header h1 { margin: 0; font-size: 1.6rem; }
+    main { max-width: 720px; margin: 24px auto; padding: 0 16px; }
+    section { background: #fff; border-radius: 10px; padding: 20px 24px; margin-bottom: 16px;
+              box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+    h2 { margin-top: 0; font-size: 1.15rem; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 16px; }
+    .choice { flex: 1 1 220px; text-align: center; }
+    .button { display: block; padding: 12px; border-radius: 8px; background: {{ color }}; color: #fff;
+              font-weight: 600; text-decoration: none; text-align: center; }
+    .button:hover { filter: brightness(1.15); }
+    li { margin-bottom: 10px; }
+    code, pre { background: #f3f4f6; border-radius: 4px; font-size: .85rem; overflow-wrap: anywhere; }
+    code { padding: 1px 4px; }
+    pre { padding: 12px; white-space: pre-wrap; }
+    small { color: #6b7280; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>{{ title }}</h1>
+  <div>Relying Party OIDC · client_id <strong>{{ client_id }}</strong></div>
+</header>
+<main>
+{% if not login %}
+  <section>
+    <h2>Log in</h2>
+    <p>Choose the tenant of the proxy to log in with.</p>
+    <div class="buttons">
+    {% for id, tenant in tenants.items() %}
+      <div class="choice">
+        <a class="button" href="{{ url_for('login', tenant=id) }}">Log in with {{ tenant.label }}</a>
+        <small>username and password: {{ tenant.user }}</small>
+      </div>
+    {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h2>What happens when you click</h2>
+    <ol>
+      <li><strong>{{ title }}</strong> sends the browser to SATOSA, at the issuer of the tenant:<br>
+          <code>{{ proxy_issuer }}/&lt;tenant&gt;</code></li>
+      <li>The <strong>frontend factory</strong> reads the tenant from the path and checks the client.</li>
+      <li>The <strong>backend factory</strong> sends the browser to the provider of that tenant
+          (a Keycloak realm).</li>
+      <li>You type username and password at <strong>Keycloak</strong>, which sends a code to<br>
+          <code>{{ proxy_base }}/upstream/&lt;tenant&gt;/callback</code></li>
+      <li>SATOSA issues its own code and sends the browser back to this application.</li>
+      <li>The application exchanges the code for tokens and queries userinfo at SATOSA.</li>
+    </ol>
+  </section>
+{% else %}
+  {% set tenant = login.tenant %}
+  <section>
+    <h2>You logged in with {{ tenants[tenant].label }}</h2>
+    <p>User: <strong>{{ login.userinfo.email or login.id_token.sub }}</strong></p>
+    <a class="button" href="{{ url_for('logout') }}">Log out</a>
+    <small>Only ends the session of this application; Keycloak stays logged in.</small>
+  </section>
+
+  <section>
+    <h2>The flow that took place</h2>
+    <ol>
+      <li>The application sent the browser to SATOSA:
+          <pre>{{ login.authorization_url }}</pre></li>
+      <li>SATOSA chose the provider of <code>{{ tenant }}</code> and sent the browser
+          to the Keycloak realm <code>{{ tenant }}</code>.</li>
+      <li>After the login, Keycloak answered SATOSA at
+          <code>{{ proxy_base }}/upstream/{{ tenant }}/callback</code>.</li>
+      <li>SATOSA sent the application, at <code>{{ login.callback_path }}</code>,
+          the code <code>{{ login.code }}</code></li>
+      <li>The application exchanged the code at
+          <code>{{ proxy_issuer }}/{{ tenant }}/token</code> and received this ID Token:
+          <pre>{{ login.id_token | tojson(indent=2) }}</pre></li>
+      <li>And queried <code>{{ proxy_issuer }}/{{ tenant }}/userinfo</code>:
+          <pre>{{ login.userinfo | tojson(indent=2) }}</pre></li>
+    </ol>
+    <small>Steps 2 and 3 happen between the browser, SATOSA and Keycloak; the application does not see them.</small>
+  </section>
+{% endif %}
+</main>
+</body>
+</html>
