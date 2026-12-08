@@ -1,0 +1,37 @@
+# Development settings only: throwaway CA and secrets.
+BASE: https://localhost:8000
+
+STATE_ENCRYPTION_KEY: "dev-only-state-encryption-key"
+COOKIE_STATE_NAME: SATOSA_STATE
+CONTEXT_STATE_DELETE: yes
+
+INTERNAL_ATTRIBUTES: internal_attributes.yaml
+
+BACKEND_MODULES:
+  - plugins/backends/tenant_a.yaml
+  - plugins/backends/tenant_b.yaml
+
+FRONTEND_MODULES:
+  - plugins/frontends/oidc.yaml
+
+# Order matters: the hint must be read before the router runs.
+MICRO_SERVICES:
+  - plugins/microservices/idp_hinting.yaml
+  - plugins/microservices/target_router.yaml
+
+LOGGING:
+  version: 1
+  formatters:
+    simple:
+      format: "[%(asctime)s] [%(levelname)s] [%(name)s.%(funcName)s] %(message)s"
+  handlers:
+    stdout:
+      class: logging.StreamHandler
+      stream: "ext://sys.stdout"
+      formatter: simple
+  root:
+    level: INFO
+    handlers: [stdout]
+  loggers:
+    satosa:
+      level: DEBUG

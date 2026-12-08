@@ -1,0 +1,35 @@
+{
+  "realm": "tenant-a",
+  "enabled": true,
+  "sslRequired": "none",
+  "displayName": "Tenant A",
+  "clients": [
+    {
+      "clientId": "satosa",
+      "secret": "satosa-tenant-a-secret",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "redirectUris": [
+        "https://localhost:8000/tenant_a/callback"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Tenant A",
+      "email": "alice@tenant-a.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

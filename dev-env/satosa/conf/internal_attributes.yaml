@@ -1,0 +1,12 @@
+attributes:
+  name:
+    openid: [name]
+  givenname:
+    openid: [given_name]
+  surname:
+    openid: [family_name]
+  mail:
+    openid: [email]
+  edupersontargetedid:
+    openid: [sub]
+user_id_from_attrs: [edupersontargetedid]

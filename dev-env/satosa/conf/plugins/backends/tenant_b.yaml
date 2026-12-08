@@ -1,0 +1,14 @@
+module: satosa.backends.openid_connect.OpenIDConnectBackend
+name: tenant_b
+config:
+  provider_metadata:
+    issuer: https://localhost:8443/realms/tenant-b
+  client:
+    auth_req_params:
+      response_type: code
+      scope: openid profile email
+    client_metadata:
+      client_id: satosa
+      client_secret: satosa-tenant-b-secret
+      redirect_uris: [<base_url>/<name>/callback]
+      token_endpoint_auth_method: client_secret_basic
