@@ -1,6 +1,7 @@
 import base64
 import json
 import re
+from unittest.mock import Mock
 from urllib.parse import parse_qsl
 from urllib.parse import urlparse
 
@@ -13,6 +14,7 @@ from satosa.factories.factory_base import KEY_ID_DECORATION
 from satosa.factories.frontends.openid_connect_frontend_factory import (
     OpenIDConnectFrontendFactory,
 )
+from satosa.frontends.openid_connect import OpenIDConnectFrontend
 from satosa.internal import AuthenticationInformation
 from satosa.internal import InternalData
 from satosa.state import State
@@ -286,3 +288,23 @@ class TestFrontendInstances:
         if a.stateless:
             assert a.config["db_uri"] != b.config["db_uri"]
             assert "encryption-key" not in a.config["db_uri"]
+
+
+class CustomFrontend(OpenIDConnectFrontend):
+    pass
+
+
+class CustomFrontendFactory(OpenIDConnectFrontendFactory):
+    frontend_class = CustomFrontend
+
+
+def test_own_frontend_class(config):
+    factory = CustomFrontendFactory(
+        Mock(), INTERNAL_ATTRIBUTES, config, BASE_URL, "oidc"
+    )
+
+    frontend = factory._get_or_create_instance("a")
+
+    assert type(frontend) is CustomFrontend
+    metadata = frontend.provider.configuration_information
+    assert metadata["issuer"] == BASE_URL + "/oidc/a"

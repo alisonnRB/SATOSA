@@ -16,13 +16,18 @@ from ..factory_backend import BackendFactory
 from ..factory_base import KEY_ID_DECORATION
 from ..stores import create_tenant_store
 
+TENANT_PLACEHOLDER = "<tenant>"
+DEFAULT_CALLBACK_PATH = "<name>/<tenant>/callback"
+
 
 class OpenIDConnectBackendFactory(BackendFactory):
     """
     Uses one OpenID Connect provider per tenant.
 
     The redirect URI to register at the provider of a tenant is
-    ``<base_url>/<name>/<tenant>/callback``.
+    ``<base_url>/<callback_path>``. The optional ``callback_path`` setting is
+    ``<name>/<tenant>/callback`` by default; it has to start with the name of
+    the plugin and may leave ``<tenant>`` out, to share one redirect URI.
 
     The tenant of an authentication request is the one chosen by the frontend,
     read from the context decoration KEY_ID_DECORATION. OpenIDConnectFrontendFactory
@@ -32,7 +37,14 @@ class OpenIDConnectBackendFactory(BackendFactory):
     all tenants, plus ``tenant_store`` and the optional cache settings. What
     TenantStore.get_backend returns for a tenant is merged over it and has to
     provide ``provider_metadata`` and ``client.client_metadata.client_id``.
+
+    To use your own backend, set ``backend_class`` in a subclass. A backend that
+    is configured or constructed in another way needs its own
+    ``_instance_builder``.
     """
+
+    #: Class of the instances: OpenIDConnectBackend or a subclass of it.
+    backend_class = OpenIDConnectBackend
 
     def __init__(self, auth_callback_func, internal_attributes, config, base_url, name):
         """
@@ -59,25 +71,45 @@ class OpenIDConnectBackendFactory(BackendFactory):
         )
         self.config = config
         self.tenant_store = create_tenant_store(config, name, "get_backend")
+        factory_keys = CACHE_KEYS + ("callback_path", "tenant_store")
         self.shared_config = {
-            key: value
-            for key, value in config.items()
-            if key not in CACHE_KEYS + ("tenant_store",)
+            key: value for key, value in config.items() if key not in factory_keys
         }
+        self.callback_path = config.get("callback_path", DEFAULT_CALLBACK_PATH).replace(
+            "<name>", name
+        )
+        # The proxy only looks for the endpoints of a backend below its name.
+        if self.callback_path != name and not self.callback_path.startswith(name + "/"):
+            raise SATOSAConfigurationError(
+                "'callback_path' of {!r} must start with the name of the plugin, "
+                "without the base URL".format(name)
+            )
+        self._callback_regex = "^{}$".format(
+            re.escape(self.callback_path).replace(
+                re.escape(TENANT_PLACEHOLDER), "({})".format(TENANT_PATTERN)
+            )
+        )
+
+    def get_callback_path(self, key_id):
+        """
+        Path, relative to the base URL, of the redirect URI of a tenant.
+
+        :type key_id: str
+        :rtype: str
+        """
+        return self.callback_path.replace(TENANT_PLACEHOLDER, key_id)
 
     def get_key_id(self, context):
         """
-        On the callback the tenant is part of the path; before that, it is the
-        one chosen by the frontend.
+        On a callback path with the tenant, the tenant is read from it. Otherwise
+        it is the one chosen by the frontend; on a shared callback path there is
+        none, and only the session state tells the tenant.
 
         :type context: satosa.context.Context
         :rtype: str | None
         """
-        match = re.fullmatch(
-            "{}/({})/callback".format(re.escape(self.name), TENANT_PATTERN),
-            context.path or "",
-        )
-        if match:
+        match = re.fullmatch(self._callback_regex, context.path or "")
+        if match and match.groups():
             return match.group(1)
         return context.get_decoration(KEY_ID_DECORATION)
 
@@ -86,8 +118,7 @@ class OpenIDConnectBackendFactory(BackendFactory):
         See super class method satosa.backends.base.BackendModule#register_endpoints
         :rtype: list[(str, (satosa.context.Context) -> satosa.response.Response)]
         """
-        regex = "^{}/{}/callback$".format(re.escape(self.name), TENANT_PATTERN)
-        return [(regex, self.response_endpoint)]
+        return [(self._callback_regex, self.response_endpoint)]
 
     def _config_loader(self, key_id):
         """
@@ -121,7 +152,7 @@ class OpenIDConnectBackendFactory(BackendFactory):
             )
 
         client_metadata["redirect_uris"] = [
-            "{}/{}/{}/callback".format(self.base_url.rstrip("/"), self.name, key_id)
+            "{}/{}".format(self.base_url.rstrip("/"), self.get_callback_path(key_id))
         ]
         client_metadata.setdefault("token_endpoint_auth_method", "client_secret_basic")
         auth_req_params = client.setdefault("auth_req_params", {})
@@ -129,7 +160,7 @@ class OpenIDConnectBackendFactory(BackendFactory):
         auth_req_params.setdefault("scope", "openid")
 
         try:
-            return OpenIDConnectBackend(
+            return self.backend_class(
                 self.auth_callback_func,
                 self.internal_attributes,
                 config,

@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 import pytest
 import responses
 
+from satosa.backends.openid_connect import OpenIDConnectBackend
 from satosa.context import Context
 from satosa.exception import SATOSABadRequestError
 from satosa.exception import SATOSAConfigurationError
@@ -164,3 +165,73 @@ class TestBackendInstances:
         assert re.search(regex, "op/a-1_B/callback")
         assert not re.search(regex, "op/callback")
         assert not re.search(regex, "op/a/b/callback")
+
+
+def make_factory(factory_class=OpenIDConnectBackendFactory, **settings):
+    config = dict(tenant_store=TENANT_STORE, **settings)
+    return factory_class(Mock(), {"attributes": {}}, config, BASE_URL, "op")
+
+
+class TestCallbackPath:
+    @pytest.mark.parametrize(
+        "callback_path, path",
+        [
+            ("op/callback", "op/callback"),
+            ("<name>/callback", "op/callback"),
+            ("op", "op"),
+            ("<name>/cb.d/<tenant>", "op/cb.d/a"),
+        ],
+    )
+    def test_redirect_uri_and_route_follow_the_setting(self, callback_path, path):
+        factory = make_factory(callback_path=callback_path)
+        context = authorization_context("a")
+
+        response = factory.start_auth(context, InternalData())
+
+        params = dict(parse_qsl(urlparse(response.message).query))
+        assert params["redirect_uri"] == "{}/{}".format(BASE_URL, path)
+        ((regex, handler),) = factory.register_endpoints()
+        assert handler == factory.response_endpoint
+        assert re.search(regex, path)
+        assert not re.search(regex, path + "/more")
+        assert "callback_path" not in factory.shared_config
+
+    def test_the_path_is_matched_literally(self):
+        factory = make_factory(callback_path="<name>/cb.d/<tenant>")
+
+        ((regex, _),) = factory.register_endpoints()
+
+        assert not re.search(regex, "op/cbXd/a")
+        assert factory.get_key_id(make_context("op/cb.d/b")) == "b"
+
+    def test_shared_path_names_no_tenant(self):
+        factory = make_factory(callback_path="<name>/callback")
+
+        assert factory.get_key_id(make_context("op/callback")) is None
+
+    @pytest.mark.parametrize(
+        "callback_path",
+        ["callback", "/op/callback", "opx/callback", BASE_URL + "/op/callback"],
+    )
+    def test_path_outside_the_plugin(self, callback_path):
+        with pytest.raises(SATOSAConfigurationError):
+            make_factory(callback_path=callback_path)
+
+
+class CustomBackend(OpenIDConnectBackend):
+    def start_auth(self, context, request_info):
+        response = super().start_auth(context, request_info)
+        return (self.config["custom_setting"], response)
+
+
+class CustomBackendFactory(OpenIDConnectBackendFactory):
+    backend_class = CustomBackend
+
+
+def test_own_backend_class_receives_its_settings():
+    factory = make_factory(CustomBackendFactory, custom_setting="shared")
+
+    setting, response = factory.start_auth(authorization_context("a"), InternalData())
+
+    assert setting == "shared"
+    assert urlparse(response.message).netloc == "a.example.com"

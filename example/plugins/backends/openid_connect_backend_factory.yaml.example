@@ -14,9 +14,12 @@ config:
   cache_expiration_seconds: 300
   local_instance_cache_maxsize: 1024
 
+  # Path of the redirect URI, relative to the base URL. It has to start with
+  # <name>. Leave <tenant> out to use the same redirect URI for all tenants.
+  # callback_path: <name>/<tenant>/callback
+
   # Everything else is the OpenIDConnectBackend configuration, shared by all
-  # tenants. The redirect URI of a tenant is set to
-  # <base_url>/<name>/<tenant>/callback.
+  # tenants. The redirect URI of a tenant is set to <base_url>/<callback_path>.
   client:
     verify_ssl: yes
     auth_req_params:

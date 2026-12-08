@@ -49,7 +49,7 @@ class ChooseTenant(RequestMicroService):
         return super().process(context, data)
 
 
-def make_client(signing_key_path, frontend=None, micro_services=()):
+def make_client(signing_key_path, frontend=None, micro_services=(), **backend):
     config = {
         "BASE": BASE_URL,
         "STATE_ENCRYPTION_KEY": "state-key",
@@ -76,7 +76,7 @@ def make_client(signing_key_path, frontend=None, micro_services=()):
             {
                 "module": BACKEND_MODULE,
                 "name": "op",
-                "config": {"tenant_store": TENANT_STORE},
+                "config": dict(tenant_store=TENANT_STORE, **backend),
             }
         ],
         "MICRO_SERVICES": list(micro_services),
@@ -263,3 +263,24 @@ def test_backend_factory_behind_a_frontend_that_is_not_a_factory(
 
     assert upstream["client_id"] == "proxy-b"
     assert upstream["redirect_uri"] == BASE_URL + "/op/b/callback"
+
+
+@responses.activate
+def test_redirect_uri_shared_by_the_tenants(signing_key_path, provider_key):
+    client = make_client(signing_key_path, callback_path="<name>/callback")
+    upstream, headers = start(client, "b")
+    assert upstream["redirect_uri"] == BASE_URL + "/op/callback"
+    simulate_provider("b", provider_key, upstream["nonce"])
+    query = urlencode({"code": "upstream-code", "state": upstream["state"]})
+
+    # Without the session cookie there is no way to know the tenant. The test
+    # client keeps cookies by itself, so another one is needed.
+    stranger = Client(client.application, Response, use_cookies=False)
+    refused = stranger.get("/op/callback?" + query)
+    assert not refused.headers.get("Location", "").startswith(RP_REDIRECT_URI)
+    assert len(responses.calls) == 0
+
+    response = client.get("/op/callback?" + query, headers=headers)
+
+    answer = dict(parse_qsl(urlparse(response.headers["Location"]).query))
+    assert exchange(client, "b", answer["code"]).status_code == 200

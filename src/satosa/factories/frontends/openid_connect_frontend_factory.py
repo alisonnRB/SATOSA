@@ -40,7 +40,14 @@ class OpenIDConnectFrontendFactory(FrontendFactory):
 
     The tenant is read from the path, ``<name>/<tenant>/<endpoint>``. To name
     tenants in another way, override both get_key_id and register_endpoints.
+
+    To use your own frontend, set ``frontend_class`` in a subclass. A frontend
+    that is configured or constructed in another way needs its own
+    ``_instance_builder``.
     """
+
+    #: Class of the instances: OpenIDConnectFrontend or a subclass of it.
+    frontend_class = OpenIDConnectFrontend
 
     def __init__(
         self, auth_req_callback_func, internal_attributes, config, base_url, name
@@ -209,7 +216,7 @@ class OpenIDConnectFrontendFactory(FrontendFactory):
         if StorageBase.type(config["db_uri"]) == "stateless":
             config["db_uri"] = _derive_stateless_uri(config["db_uri"], namespace)
 
-        frontend = OpenIDConnectFrontend(
+        frontend = self.frontend_class(
             self.auth_req_callback_func,
             self.internal_attributes,
             config,

@@ -517,7 +517,7 @@ The tenant is part of the path. A tenant name may contain letters, digits, `-` a
 |---|---|
 | Issuer seen by the relying parties of a tenant | `<base_url>/<frontend name>/<tenant>` |
 | Discovery document | `<issuer>/.well-known/openid-configuration` |
-| Redirect URI to register at the provider of a tenant | `<base_url>/<backend name>/<tenant>/callback` |
+| Redirect URI to register at the provider of a tenant | `<base_url>/<backend name>/<tenant>/callback` (see `callback_path`) |
 
 The tenant of a flow is kept in the session state. A provider response received on the path of another tenant is
 rejected, and codes and tokens issued for a tenant are not accepted by another.
@@ -536,6 +536,10 @@ The configuration of a factory is the configuration of the corresponding OIDC pl
   own cache in memory. Requires the `redis` package, installed for example with the `pyop_redis` extra.
 * `redis_namespace` (default: `satosa:factory:<name>`): prefix of the Redis keys.
 * `backend` (frontend factory only): name of the backend to use. Only needed if more than one backend is configured.
+* `callback_path` (backend factory only, default: `<name>/<tenant>/callback`): path of the redirect URI, relative to
+  the base URL. It has to start with `<name>`. Without `<tenant>`, for example `<name>/callback`, all tenants share one
+  redirect URI and the tenant of a response is known only from the session state. Prefer one redirect URI per tenant,
+  which also protects against mix-up between providers.
 
 For the frontend factory, `db_uri` and `sub_hash_salt` are mandatory, since instances are created again on demand, and
 dynamic client registration is not supported.
@@ -615,6 +619,28 @@ With Redis, a change can be applied before the cache expires by deleting the key
 ```bash
 redis-cli -u <redis_url> del satosa:factory:<name>:<tenant>
 ```
+
+#### Using your own plugins
+
+If your frontend or backend is a subclass of the OIDC one with the same constructor, subclass the factory and name it:
+
+```python
+from satosa.factories.backends.openid_connect_backend_factory import OpenIDConnectBackendFactory
+
+from my_backend import MyOpenIDConnectBackend
+
+
+class MyBackendFactory(OpenIDConnectBackendFactory):
+    backend_class = MyOpenIDConnectBackend
+```
+
+The frontend factory has the corresponding `frontend_class`. Settings specific to your plugin can be put in the
+configuration of the factory, shared by all tenants, or returned by the tenant store for each tenant.
+
+A plugin which is configured or constructed in another way, or which implements another protocol, needs its own
+`_instance_builder`: that is where a factory adapts the configuration of a tenant to the plugin. Subclass
+`satosa.factories.factory_backend.BackendFactory` or `satosa.factories.factory_frontend.FrontendFactory`, and
+implement `get_key_id`, `register_endpoints`, `_config_loader` and `_instance_builder`.
 
 #### Using the backend factory with another frontend
 
