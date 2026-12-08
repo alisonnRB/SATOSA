@@ -1,0 +1,28 @@
+module: satosa.factories.backends.openid_connect_backend_factory.OpenIDConnectBackendFactory
+name: openid_connect
+config:
+  # Where the tenants come from: a subclass of satosa.factories.stores.TenantStore
+  tenant_store:
+    module: satosa.factories.stores.DirectoryTenantStore
+    config:
+      path: /etc/satosa/tenants
+
+  # Cache of the tenant configurations. Without redis_url, each process keeps its
+  # own cache in memory.
+  # redis_url: redis://redis.example.com:6379/1
+  # redis_namespace: satosa:factory:openid_connect
+  cache_expiration_seconds: 300
+  local_instance_cache_maxsize: 1024
+
+  # Everything else is the OpenIDConnectBackend configuration, shared by all
+  # tenants. The redirect URI of a tenant is set to
+  # <base_url>/<name>/<tenant>/callback.
+  client:
+    verify_ssl: yes
+    auth_req_params:
+      response_type: code
+      scope: [openid, profile, email]
+    client_metadata:
+      application_name: SATOSA
+      application_type: web
+      subject_type: public
