@@ -73,8 +73,12 @@ class OpenIDConnectFrontend(FrontendModule):
 
         db_uri = self.config.get("db_uri")
         self.stateless = db_uri and StorageBase.type(db_uri) == "stateless"
+        # Lets several frontends share a database without sharing codes and tokens.
+        collection_prefix = self.config.get("db_collection_prefix", "")
         self.user_db = (
-            StorageBase.from_uri(db_uri, db_name="satosa", collection="authz_codes")
+            StorageBase.from_uri(
+                db_uri, db_name="satosa", collection=collection_prefix + "authz_codes"
+            )
             if db_uri and not self.stateless
             else {}
         )
@@ -82,14 +86,17 @@ class OpenIDConnectFrontend(FrontendModule):
         sub_hash_salt = self.config.get("sub_hash_salt", rndstr(16))
         mirror_public = self.config.get("sub_mirror_public", False)
         authz_state = _init_authorization_state(
-            provider_config, db_uri, sub_hash_salt, mirror_public
+            provider_config, db_uri, sub_hash_salt, mirror_public, collection_prefix
         )
 
         client_db_uri = self.config.get("client_db_uri")
         cdb_file = self.config.get("client_db_path")
         if client_db_uri:
             cdb = StorageBase.from_uri(
-                client_db_uri, db_name="satosa", collection="clients", ttl=None
+                client_db_uri,
+                db_name="satosa",
+                collection=collection_prefix + "clients",
+                ttl=None,
             )
         elif cdb_file:
             with open(cdb_file) as f:
@@ -469,29 +476,32 @@ def _create_provider(
 
 
 def _init_authorization_state(
-    provider_config, db_uri, sub_hash_salt, mirror_public=False
+    provider_config, db_uri, sub_hash_salt, mirror_public=False, collection_prefix=""
 ):
     if db_uri:
         authz_code_db = StorageBase.from_uri(
             db_uri,
             db_name="satosa",
-            collection="authz_codes",
+            collection=collection_prefix + "authz_codes",
             ttl=provider_config.get("authorization_code_lifetime", 600),
         )
         access_token_db = StorageBase.from_uri(
             db_uri,
             db_name="satosa",
-            collection="access_tokens",
+            collection=collection_prefix + "access_tokens",
             ttl=provider_config.get("access_token_lifetime", 3600),
         )
         refresh_token_db = StorageBase.from_uri(
             db_uri,
             db_name="satosa",
-            collection="refresh_tokens",
+            collection=collection_prefix + "refresh_tokens",
             ttl=provider_config.get("refresh_token_lifetime", None),
         )
         sub_db = StorageBase.from_uri(
-            db_uri, db_name="satosa", collection="subject_identifiers", ttl=None
+            db_uri,
+            db_name="satosa",
+            collection=collection_prefix + "subject_identifiers",
+            ttl=None,
         )
     else:
         authz_code_db = None
